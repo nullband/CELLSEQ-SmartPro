@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CELLSEQ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --green: #1e7145; --green-d: #155c37; --line: #c8c8c8; --soft: #e8f3ec; --ink: #222; --mute: #8a8a8a; }
+body { font-family: -apple-system, 'Segoe UI', sans-serif; background: #f0f0f0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; color: var(--ink); }
+
+/* title bar */
+#titlebar { background: var(--green); color: #fff; padding: 0 12px 0 var(--tl-pad, 92px); display: flex; align-items: center; gap: 10px; -webkit-app-region: drag; height: 32px; flex-shrink: 0; }
+#titlebar .app-name { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
+#titlebar .file-name { font-size: 11px; opacity: .75; }
+#titlebar .spacer { flex: 1; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff4444; }
+.status-dot.playing { background: #44ff88; }
+
+/* top bar */
+#topbar { background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 6px 10px; flex-wrap: wrap; flex-shrink: 0; }
+#tabctl { background: #f7faf8; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 5px 10px; flex-wrap: wrap; flex-shrink: 0; }
+.grp { display: flex; align-items: center; gap: 4px; }
+.sep { width: 1px; height: 22px; background: #ddd; }
+.lbl { font-size: 10px; color: var(--mute); text-transform: uppercase; letter-spacing: .4px; }
+.btn { height: 26px; padding: 0 9px; border: 1px solid var(--line); background: #fff; cursor: pointer; border-radius: 3px; font-size: 12px; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+.btn:hover { background: var(--soft); border-color: var(--green); color: var(--green); }
+.btn:active { background: #c8e6d4; }
+.btn.on { background: var(--green); color: #fff; border-color: var(--green); }
+.btn.sq { min-width: 26px; padding: 0 6px; }
+.btn.flash { background: #1e7145 !important; color: #fff !important; border-color: #1e7145 !important; transition: none; }
+.btn.warn.on { background: #c0392b; border-color: #c0392b; }
+.btn.solo.on { background: #d4a017; border-color: #d4a017; color: #fff; }
+.btn.pend { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+.inp, .sel { height: 26px; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; font-size: 12px; background: #fff; color: var(--ink); outline: none; }
+.inp { width: 52px; text-align: center; }
+.inp.wide { width: 86px; }
+.spin { display: inline-flex; flex-direction: column; height: 26px; margin-left: -2px; }
+.spin button { flex: 1; width: 16px; padding: 0; line-height: 1; font-size: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.spin button:first-child { border-radius: 3px 3px 0 0; border-bottom: 0; }
+.spin button:last-child { border-radius: 0 0 3px 3px; }
+.spin button:hover { background: #e8efe9; }
+.inp:focus, .sel:focus { border-color: var(--green); }
+.inp.bad { border-color: #c0392b; background: #fdecea; }
+
+/* formula bar */
+#formulabar { background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; height: 26px; flex-shrink: 0; }
+#cell-ref { width: 74px; text-align: center; font-size: 11px; border: 0; border-right: 1px solid var(--line); height: 100%; outline: none; font-family: 'SF Mono', monospace; background: #fff; user-select: text; }
+#cell-ref:focus { background: #fffbe6; }
+#formula-in { flex: 1; height: 100%; border: 0; outline: none; padding: 0 8px; font-size: 12px; font-family: 'SF Mono', monospace; user-select: text; }
+#formula-info { font-size: 11px; color: var(--mute); padding: 0 10px; white-space: nowrap; }
+
+/* main area */
+#main { flex: 1; position: relative; min-height: 0; background: #fff; }
+#gridwrap { position: absolute; inset: 0; }
+#grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+#cell-edit { position: absolute; display: none; border: 2px solid #1a6acc; outline: none; font-family: 'SF Mono', monospace; text-align: center; background: #fffbe6; padding: 0 2px; z-index: 5; user-select: text; }
+#mixer { position: absolute; inset: 0; overflow: auto; padding: 18px 22px; background: #f4f6f5; display: none; }
+#mixer h2 { font-size: 13px; letter-spacing: 1.5px; color: var(--green); margin-bottom: 4px; }
+#mixer .hint { font-size: 12px; color: var(--mute); margin-bottom: 14px; max-width: 760px; line-height: 1.5; }
+.mx-head, .mx-row { display: grid; grid-template-columns: 18px 130px 100px 36px 36px 170px 90px 90px; gap: 8px; align-items: center; padding: 7px 10px; }
+.mx-head { font-size: 10px; color: var(--mute); text-transform: uppercase; letter-spacing: .4px; }
+.mx-row { background: #fff; border: 1px solid #dde3df; border-radius: 6px; margin-bottom: 6px; }
+.mx-row.off { opacity: .75; }
+.mx-name { font-weight: 700; cursor: pointer; color: var(--green-d); font-size: 14px; }
+.mx-name:hover { text-decoration: underline; }
+.led { width: 12px; height: 12px; border-radius: 50%; background: #ccd3cf; }
+.led.live { background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
+.led.armed { background: #f59e0b; }
+.mx-dim { font-size: 11px; color: var(--mute); }
+.mx-lv { display: flex; align-items: center; gap: 8px; }
+.mx-lv input { flex: 1; min-width: 0; accent-color: var(--green); }
+.mx-lv span { width: 30px; text-align: right; font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; }
+#mixer .empty { color: var(--mute); font-size: 12px; padding: 10px; }
+
+/* tab bar */
+#tabbar { background: #e6e6e6; border-top: 1px solid var(--line); display: flex; align-items: flex-end; gap: 2px; padding: 4px 8px 0; min-height: 30px; flex-shrink: 0; overflow-x: auto; }
+.tab { padding: 5px 14px; font-size: 12px; background: #d6d6d6; border: 1px solid #bdbdbd; border-bottom: 0; border-radius: 5px 5px 0 0; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; color: #444; }
+.tab:hover { background: #e2e9e4; }
+.tab.active { background: #fff; color: var(--green-d); font-weight: 700; position: relative; top: 1px; }
+.tab.mixer { background: #cfe3d6; }
+.tab.mixer.active { background: #fff; }
+.tab .dot { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
+.tab .dot.on { background: #3ddc84; }
+.tab .dot.pend { background: #f59e0b; }
+.tab.muted { opacity: .6; }
+.tab-plus { font-size: 16px; padding: 2px 12px; font-weight: 700; color: var(--green); }
+.tab img { margin-left: 2px; }
+.tab input { width: 90px; font-size: 12px; border: 1px solid var(--green); outline: none; padding: 1px 3px; }
+
+/* status */
+#statusbar { background: var(--green); color: #fff; display: flex; align-items: center; gap: 18px; padding: 0 12px; height: 22px; font-size: 11px; flex-shrink: 0; }
+#statusbar b { font-weight: 600; }
+#statusbar .right { margin-left: auto; opacity: .75; }
+
+/* popup menu */
+#menu { max-height: 82vh; overflow-y: auto; position: fixed; display: none; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 22px rgba(0,0,0,.25); padding: 4px; z-index: 50; min-width: 190px; font-size: 12px; }
+#menu .mi { padding: 6px 12px; cursor: pointer; border-radius: 3px; display: flex; justify-content: space-between; gap: 18px; }
+#menu .mi:hover { background: var(--soft); }
+#menu .mi.chk::before { content: '✓'; margin-right: 6px; color: var(--green); }
+#menu .mi.dis { color: #aaa; pointer-events: none; }
+#menu .ms { height: 1px; background: #e4e4e4; margin: 4px 2px; }
+#menu .mh { padding: 5px 12px 2px; font-size: 10px; color: var(--mute); text-transform: uppercase; letter-spacing: .4px; }
+#menu .chiprow { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding: 3px 8px 5px; }
+#menu .chiprow .chlab { font-size: 10px; color: #888; width: 42px; text-transform: uppercase; letter-spacing: .4px; }
+#menu .chip { padding: 4px 7px; border: 1px solid #ccc; border-radius: 3px; cursor: pointer; font-size: 11px; }
+#menu .chip:hover { background: var(--soft); border-color: var(--green); }
+#menu .chip.sel { background: var(--green); color: #fff; border-color: var(--green); }
+#menu .chgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 3px 8px 6px; }
+#menu .chgrid .c { text-align: center; padding: 5px 0; border: 1px solid #ccc; border-radius: 3px; cursor: pointer; font-size: 11px; }
+#menu .chgrid .c:hover { background: var(--soft); border-color: var(--green); }
+#menu .chgrid .c.sel { background: var(--green); color: #fff; border-color: var(--green); }
+#menu .chgrid .c.wide { grid-column: span 2; }
+
+/* GEN panel */
+#gen { display: none; background: #fffdf3; border-bottom: 1px solid var(--line); padding: 8px 12px; flex-shrink: 0; max-height: 46vh; overflow: auto; }
+#gen.open { display: block; }
+#gen .grow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 11px; margin-bottom: 6px; }
+#gen label { color: #666; }
+#gen select, #gen input { height: 24px; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; padding: 0 3px; }
+#gen-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; font-size: 11px; }
+#gen-roles div { display: flex; align-items: center; gap: 6px; } #gen-roles b { width: 44px; } #gen-roles select { flex: 1; min-width: 0; }
+#gen-msg { font-size: 11px; color: #555; margin-top: 6px; user-select: text; }
+
+/* help */
+#help { display: none; position: fixed; inset: 56px 0 24px 0; margin: auto; width: min(760px, 94vw); background: #fff; border: 1px solid #999; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.3); z-index: 60; overflow: auto; padding: 18px 24px; font-size: 12.5px; line-height: 1.5; user-select: text; }
+#help.open { display: block; }
+#help h2 { font-size: 15px; color: var(--green); letter-spacing: 1px; margin-bottom: 8px; }
+#help h3 { font-size: 11px; color: var(--green-d); text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 4px; }
+#help .r { display: flex; gap: 10px; padding: 2px 0; } #help .k { width: 78px; flex-shrink: 0; font-family: 'SF Mono', monospace; font-weight: 700; color: #0055cc; }
+#help .x { position: sticky; top: 0; float: right; }
+#drop { display: none; position: fixed; inset: 0; background: rgba(30,113,69,.18); z-index: 70; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; color: var(--green-d); border: 4px dashed var(--green); }
+#drop.on { display: flex; }
+#toast { position: fixed; bottom: 54px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 12px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 80; max-width: 80vw; }
+#toast.on { opacity: .94; }
+</style>
+</head>
+<body>
+<div id="titlebar"><span class="app-name">CELLSEQ</span><span class="file-name" id="title-filename">new workbook</span><span class="spacer"></span><div class="status-dot" id="status-dot"></div></div>
+
+<div id="topbar">
+  <button class="btn" id="btn-file">FILE ▾</button>
+  <div class="sep"></div>
+  <div class="grp"><button class="btn" id="btn-play" style="min-width:64px">▶ Play</button><button class="btn" id="btn-stop">■</button><button class="btn" id="btn-resetall" title="Reset ALL tabs: every grid goes back as it was loaded (nothing else changes). While playing it lands on the next bar.">↺ All</button><button class="btn" id="btn-rec" style="color:#c0392b;font-weight:700" title="Record the MIDI: arm it, then press Play. Every note is written by tick, so the first tick is exactly bar 1. On Stop you get one .mid file per channel plus one combined file, saved and shown in Finder.">● Rec</button><button class="btn sq" id="btn-restart" title="Restart from the first cell">⟳</button></div>
+  <div class="sep"></div>
+  <div class="grp"><span class="lbl">BPM</span><button class="btn sq" id="btn-bpm-down">−</button><input class="inp" id="bpm-input" type="number" value="70" min="20" max="300"><button class="btn sq" id="btn-bpm-up">+</button><button class="btn" id="btn-link" title="Ableton Link">Link</button></div>
+  <div class="sep"></div>
+  <div class="grp"><span class="lbl">Key</span><select class="sel" id="root-select"></select><span class="lbl">Scale</span><select class="sel" id="scale-select" style="width:150px"></select></div>
+  <div class="sep"></div>
+  <button class="btn" id="btn-gloop" title="Gloop kill: every Gloop dies and every & cell in every sheet is removed" style="color:#15803d;font-weight:700">Gloop ✕</button>
+  <div class="sep"></div>
+  <div class="grp"><span class="lbl">MIDI out</span><select class="sel" id="midi-port" style="width:150px"></select><button class="btn on" id="btn-midi" title="MIDI on / off">MIDI</button></div>
+  <div style="flex:1"></div>
+  <button class="btn" id="btn-help">? Help</button>
+</div>
+
+<div id="tabctl">
+  <div class="grp" title="This tab's speed as a fraction of the main clock: 1, 3/4, 5/4, 2/3, 0.5 ..."><span class="lbl">Speed</span><input class="inp" id="tc-speed" value="1"></div>
+  <div class="grp" id="grp-key" title="The first tab sets the home key (KEY and SCALE above). Every other tab can only choose a key that sounds good with it: the same notes or one note different. A change while playing lands on the next 2-bar line."><span class="lbl">Key</span><select class="sel" id="tc-key"></select><span class="lbl" id="tc-key-pend" style="color:#b45309"></span></div>
+  <div class="grp"><span class="lbl">Octaves</span><select class="sel" id="tc-omin"></select><span class="lbl">to</span><select class="sel" id="tc-omax"></select></div>
+  <div class="grp" title="Pick a channel to set EVERY column of this sheet to it (2 clicks). Then click a column letter to give one column a different channel. Shows Mixed when the columns differ."><span class="lbl">Channel</span><select class="sel" id="tc-chan"></select></div>
+  <div class="grp" title="Most notes sounding at once per MIDI channel (16, 8, 4, 2 or 1)"><span class="lbl">Poly</span><select class="sel" id="tc-poly"><option value="16">16</option><option value="8">8</option><option value="4">4</option><option value="2" selected>2</option><option value="1">1</option></select></div>
+  <div class="grp" title="A bang that finds no new cell for this many bars leaves its loop (switch it OFF with the button to let loops run)"><span class="lbl">Loop reset</span><button class="btn" id="tc-loop-on" title="Loop reset ON: a bang stuck in a loop leaves it after this many bars. OFF: loops stay loops, for as long as you like.">ON</button><input class="inp" id="tc-loop" type="number" min="1" max="64" value="8"><span class="lbl">bars</span></div>
+  <div class="grp" title="How the numbers in this tab become notes. raw = as written (0.4 → 0). ×10 / ×100 / ×1000 multiply first (0.4 → 4). fit = the tab's smallest…largest value is spread across the whole scale."><span class="lbl">Data</span><select class="sel" id="tc-data"><option value="raw">as written</option><option value="x10">×10</option><option value="x100">×100</option><option value="x1000">×1000</option><option value="fit">fit to scale</option></select></div>
+  <div class="sep"></div>
+  <div class="grp" title="Which columns play, e.g.  A-F,H   (empty = all). Click a column letter to switch one on/off."><span class="lbl">Columns</span><input class="inp wide" id="tc-cols" placeholder="all"></div>
+  <div class="grp" title="Which rows play, e.g.  1-8,12   (empty = all)"><span class="lbl">Rows</span><input class="inp wide" id="tc-rows" placeholder="all"></div>
+  <div class="grp" title="Bangs started when this tab starts"><span class="lbl">Bangs</span><input class="inp" id="tc-bangs" type="number" min="1" max="16" value="1"></div>
+  <div class="grp" title="How long each note of this tab sounds, in beats (so it follows the tempo). Velocity is always full."><span class="lbl">Length</span><select class="sel" id="tc-len"><option value="0">¼ beat</option><option value="1">½ beat</option><option value="2">1 beat</option><option value="3">2 beats</option></select></div>
+  <div class="sep"></div>
+  <button class="btn" id="btn-zone" title="Zone: select a block of cells, then press this. A bang inside stays inside it, the rest of the sheet carries on around it, and no bang or Gloop can get in or out. Select a zone and press it again to remove it.">Zone</button>
+  <button class="btn" id="btn-log" title="Bang log: makes a new tab that records where this tab's bangs go (tick, bang, row, column, the number played, the MIDI note), live and as ordinary cells. Chart it, read it from formulas in other tabs, or switch it ON to hear it play its own history.">Bang log</button>
+  <button class="btn" id="btn-gen" title="Generate a new grid into this tab from real-world data">GEN</button>
+  <button class="btn" id="btn-size" title="Rows and columns of this tab">Size ▾</button>
+  <button class="btn" id="btn-reset" title="Restore the grid as it was loaded (operators like $ ~ ? L V rewrite cells while it plays)">Reset</button>
+  <div class="grp"><button class="btn sq" id="btn-copy" title="Copy (Cmd+C)">Copy</button><button class="btn sq" id="btn-cut" title="Cut (Cmd+X)">Cut</button><button class="btn sq" id="btn-paste" title="Paste (Cmd+V)">Paste</button><button class="btn sq" id="btn-clear" title="Clear (Delete)">Clear</button></div>
+  <div class="grp"><button class="btn sq" id="btn-zout" title="Zoom out">−</button><span class="lbl" id="zoom-lbl">fit</span><button class="btn sq" id="btn-zin" title="Zoom in (the grid always fills the screen at 'fit')">+</button></div>
+</div>
+
+<div id="gen">
+  <div class="grow">
+    <span class="gen-melody"><label>Style&nbsp;</label><select id="gen-style" title="Melody: the 8-role performance grid (numbers, operators and rests). Chords: the same data, but every cell is a chord that fits the key and scale, so any grid sounds right together."><option value="melody">Melody</option><option value="chords">Chords (in the key)</option></select></span>
+    <span class="gen-melody"><label>Family&nbsp;</label><select id="gen-family"><option value="still">Still — slow, wide, sine-in-reverb</option><option value="restless" selected>Restless — every role active</option></select></span>
+    <span class="gen-padonly" style="display:none"><label>Pads&nbsp;</label><select id="gen-pads" title="How many pads (columns from P1) get a pattern; the rest stay empty."><option value="4">4</option><option value="6">6</option><option value="8" selected>8</option><option value="12">12</option><option value="16">16</option></select></span>
+    <span class="gen-padonly" style="display:none"><label>Busy&nbsp;</label><select id="gen-dens" title="How many hits each pad gets."><option value="0.55">sparse</option><option value="1" selected>medium</option><option value="1.6">busy</option></select></span>
+    <span class="gen-padonly" style="display:none"><label>Steps&nbsp;</label><select id="gen-steps" title="Rows in the pad sheet: one row = one 16th step."><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option><option value="64">64</option></select></span>
+    <span><label>Seed&nbsp;</label><input type="text" id="gen-seed" placeholder="auto" style="width:70px;"></span>
+    <span class="gen-melody"><label>Mutation&nbsp;</label><select id="gen-mut"><option value="0">none</option><option value="0.4" selected>some</option><option value="1">lots</option></select></span>
+    <span class="gen-melody"><label>Operators&nbsp;</label><select id="gen-ops"><option value="all" selected>all 37 + 0 (surprises on)</option><option value="none">numbers only</option></select></span>
+    <span><label>Stutter&nbsp;</label><input type="range" id="gen-glitch" min="0" max="0.5" step="0.01" value="0.15" style="width:84px;vertical-align:middle" title="How many stutter (/) and replay (\) cells are scattered through the grid: a ratchet rolls the note after it, a datamosh replays the notes before it."><output id="gen-glitch-v">15%</output></span>
+    <span><label>Cuts&nbsp;</label><input type="range" id="gen-cuts" min="0" max="0.5" step="0.01" value="0.12" style="width:84px;vertical-align:middle" title="How many chops and edits are scattered through the grid: dropouts ( ; ), time-slice repeats and reverse slices ( ( ), jump cuts ( &lt; [ ), shuffles ( { ) and note lengths ( ) )."><output id="gen-cuts-v">12%</output></span>
+    
+    <span class="gen-melody"><label>Size&nbsp;</label><select id="gen-rows" title="Same sizes as the Size menu on the ribbon and the + button (columns × rows)"><option value="8,8" selected>8 × 8</option><option value="16,16">16 × 16</option><option value="32,32">32 × 32</option><option value="64,64">64 × 64</option></select></span>
+    <button class="btn" id="gen-make" style="min-width:80px;">Make grid</button>
+    <button class="btn" id="gen-again" title="New random seed and make a grid">Randomise</button>
+  </div>
+  <div id="gen-roles" class="gen-melody"></div>
+  <div id="gen-msg">Each column is a role. Pick a data source per role or leave it on auto. Same seed + same sources = same grid. The grid goes into the tab you are on (its settings stay).</div>
+</div>
+
+<div id="formulabar"><input id="cell-ref" value="A1" spellcheck="false" title="Name Box: type a cell (C5) or block (A1:C8) to jump there, or a name to name the selection"><input id="formula-in" spellcheck="false" placeholder="Click a cell, then type. Numbers play notes, letters are operators, =A1 / =NOTES!C4*2 are formulas."><button class="btn" id="btn-chords" title="Pick a chord that fits the current key and scale for the selected cells (a dropdown, like an Excel list). Also: right-click a cell, or Alt+↓ on a cell that has a chord list.">Chords ▾</button><div id="formula-info"></div></div>
+
+<div id="main">
+  <div id="gridwrap"><canvas id="grid"></canvas><input id="cell-edit" spellcheck="false"></div>
+  <div id="mixer"></div>
+</div>
+
+<div id="tabbar"></div>
+<div id="statusbar">
+  <div class="st">tick <b id="st-tick">0</b></div><div class="st">bangs <b id="st-bangs">0</b></div><div class="st">MIDI sent <b id="st-notes">0</b></div>
+  <div class="st">grid <b id="st-grid">—</b></div><div class="st">cell <b id="st-cursor">—</b></div><div class="st">step <b id="st-val">—</b></div>
+  <span class="right" id="st-msg">CELLSEQ · MIDI only</span>
+</div>
+
+<div id="menu"></div>
+<div id="toast"></div>
+<div id="drop">Drop a workbook or CSV</div>
+
+<div id="help">
+  <button class="btn x" id="help-x">Close</button>
+  <h2>CELLSEQ</h2>
+  <div class="r"><span class="k">Workbook</span><span>The first tab is the <b>MIXER</b>: one strip per CSV tab with ON/OFF, mute, solo, pan, speed and MIDI channel. Every other tab is a CSV grid with its own bangs, clock and settings. New tabs open <b>OFF</b> (running, but silent) so you can bring them in on the bar. Only <b>+</b> adds a tab. Right-click a tab to rename, duplicate or close it.</span></div>
+  <h3>Notes</h3>
+  <div class="r"><span class="k">Number n</span><span>Plays step <b>n</b> of the scale (0 = the root, 1 = the second note …; it folds through the tab's octave range, so it is always in key). The bang then hops n−1 cells further. Decimals work: 0.25 stays 0.25 and <b>Data</b> chooses how it becomes a step (×10, ×100, fit to scale …).</span></div>
+  <div class="r"><span class="k">0</span><span>Drops the bang to the start of the next row.</span></div>
+  <div class="r"><span class="k">empty</span><span>A rest. The bang walks over it. A row ends at its last cell; the bang then drops to the next row.</span></div>
+  <div class="r"><span class="k">Velocity</span><span>From the column: left columns quiet, right columns loud (random inside the column's band). <b>Length</b> = the ticks since the last note × 0.8.</span></div>
+  <div class="r"><span class="k">MIDI ch</span><span>MIDI channels are set <b>per column</b>: click a column letter and pick a channel. Every column starts on channel 1 (the header shows it). The <b>Channel</b> control on the ribbon sets <b>every column</b> to that channel in one go (it shows <i>Mixed</i> once columns differ); then click a column letter to change just that column. Picking a number on the ribbon again sets them all again. GEN puts its 8 columns on channels 1–8.</span></div>
+  <h3>Reading other tabs — like Excel</h3>
+  <div class="r"><span class="k">=A1</span><span>The number in A1 of this tab. <b>=NOTES!C4*2</b> reads C4 of the tab NOTES. Also <b>SUM AVERAGE MIN MAX COUNT ABS INT ROUND MOD</b>, ranges <b>=SUM(DATA!A1:C3)</b>, and + − * / ^ with brackets. A result of 0 is a rest.</span></div>
+  <h3>Direction &amp; movement</h3>
+  <div class="r"><span class="k">N S E W</span><span>Head north / south / east / west.</span></div><div class="r"><span class="k">F T U</span><span>Flip · turn clockwise · turn anticlockwise.</span></div>
+  <div class="r"><span class="k">R B</span><span>Back to the left of the row · drop one row and carry on east.</span></div><div class="r"><span class="k">C X Y Z</span><span>Jump to the centre · bottom-right · top-right · A1.</span></div><div class="r"><span class="k">Q</span><span>Snap every bang to this column.</span></div>
+  <h3>Time &amp; value</h3>
+  <div class="r"><span class="k">H</span><span>Hold 2 ticks.</span></div><div class="r"><span class="k">I</span><span>Every bang pauses a tick.</span></div><div class="r"><span class="k">A</span><span>Accelerate (double speed for a few steps).</span></div><div class="r"><span class="k">D M</span><span>Double / square the last value.</span></div>
+  <div class="r"><span class="k">!</span><span>Accent the next note.</span></div>
+  <div class="r"><span class="k">/ /4 /3-6 /?</span><span><b>Ratchet</b>: the next note this bang plays is repeated fast, inside its step (a stutter or roll). <b>/4</b> is always four hits · <b>/3-6</b> a different count every time (3 to 6) · <b>/?</b> anything from 2 to 8 · <b>/2&gt;8</b> climbs 2, 3, 4 … 8 on each pass over that cell, then starts again (<b>/8&gt;2</b> falls) · put <b>v</b> on the end and the hits <b>fall</b> (each gap shorter, like something bouncing down stairs, <b>/6v</b>), or <b>^</b> and they spread apart (<b>/6^</b>); the roll still ends inside its step, so the grid stays on time · at most 16. Every hit is the same note, short, and a chord rolls as a whole. It works like the accent: put it before the note you want to roll.</span></div>
+  <div class="r"><span class="k">\ \3 \4x2 \2&lt;</span><span><b>Datamosh</b>: the bang freezes and replays the last notes it played, one per tick, then carries on. <b>\4</b> the last 4 · <b>\2-6</b> a different count each time · <b>\?</b> any 1 to 8 · <b>\4x3</b> three times round · <b>\4&lt;</b> backwards, like a tape reversing · a bare <b>\</b> is 4. A rolled note stays rolled in the replay, and a chord replays whole.</span></div>
+  <div class="r"><span class="k">( ; &lt; [ { )</span><span><b>Cuts and chops</b> (the edit family). <b>(4</b> a time-slice repeat: the bang freezes and the last 4 <i>steps</i> play again with their gaps and rhythm (<b>(4x2</b> twice, <b>(4&lt;</b> backwards in time). <b>;3</b> a dropout: this bang is silent for 3 steps but keeps walking. <b>&lt;4</b> a jump cut back: it jumps back 4 cells and the slice plays again once per pass (<b>&lt;4x2</b> twice); <b>[3</b> jumps forward over 3 cells. <b>{4</b> shuffles the next 4 cells of this row into a new order each time. <b>)3</b> the next note lasts 3 steps (<b>)1</b> clips it). Counts take <b>N</b>, <b>N-M</b> (a different one each time) or <b>?</b> (random). GEN has a <b>Cuts</b> slider that scatters them for you.</span></div><div class="r"><span class="k">G</span><span>Ghost echo of the last note.</span></div><div class="r"><span class="k">_ #</span><span>Pass through (silence / comment).</span></div>
+  <h3>Spawning</h3>
+  <div class="r"><span class="k">J P * : ^</span><span>Junction (a bang goes south) · pulse (4 directions) · new bang at bottom-left · split east+west · a bang at each corner.</span></div><div class="r"><span class="k">K</span><span>Kill: the bang dies and restarts from the start cell 16 ticks later.</span></div><div class="r"><span class="k">@</span><span>Magnet: all other bangs die.</span></div>
+  <h3>Evolving the grid</h3>
+  <div class="r"><span class="k">$ $20</span><span>Turing machine: the number cells to the east are a shift register; with a chance (default 15%, <b>$20</b> = 20%) the value rotated out is replaced by a random one.</span></div>
+  <div class="r"><span class="k">~ ~2-14:3</span><span>Brownian drift: the next number wanders by ±1 (or the step after the colon) inside the range.</span></div>
+  <div class="r"><span class="k">? L V O</span><span>Randomise this row's numbers · clear the 8 neighbours · clear the cell behind · orbit.</span></div>
+  <h3>Triggers &amp; sends</h3>
+  <div class="r"><span class="k">&gt;</span><span>Starts a bang that runs east along its row (the row is its lane). <b>&gt;</b> loops · <b>&gt;4</b> every 4 ticks · <b>&gt;3/8</b> Euclid · <b>%60</b> 60% chance · <b>c4</b> channel 4 · <b>v90</b> loudest velocity · <b>once</b> · <b>off</b>. e.g. <b>&gt;3/8c4%60</b>.</span></div>
+  <div class="r"><span class="k">}</span><span>Send machine: the bang that lands here is replaced by a new one sent to the coordinates in the three cells to its right (column X, row Y, direction D). <b>}+</b> = relative. <b>}NOTES</b> sends into another tab. <b>}NOTES!C4</b> sends a bang to C4 of NOTES.</span></div>
+  <h3>Excel inside CELLSEQ</h3>
+  <div class="r"><span class="k">formulas</span><span>A cell that starts with <b>=</b> is a formula and shows its <b>result</b> (the formula is in the formula bar; errors show as #DIV/0!, #REF!, #NAME? …). Operators <b>+ − * / ^ &amp; = &lt;&gt; &lt; &gt; &lt;= &gt;= %</b> and brackets. A result of 0, text or an error is a rest. Functions: <b>SUM AVERAGE MIN MAX COUNT MEDIAN PRODUCT SUMIF COUNTIF AVERAGEIF · IF AND OR NOT IFERROR ISNUMBER ISBLANK ISERROR CHOOSE · INDEX MATCH VLOOKUP XLOOKUP ROW COLUMN ROWS COLUMNS · ABS INT ROUND ROUNDUP ROUNDDOWN TRUNC MOD POWER SQRT EXP LN LOG LOG10 SIGN FLOOR CEILING PI SIN COS TAN ASIN ACOS ATAN · LEN LEFT RIGHT MID UPPER LOWER CONCAT VALUE</b>.</span></div>
+  <div class="r"><span class="k">musical</span><span><b>TICK() BEAT() BAR() STEP() TEMPO()</b> are the clock, <b>RAND() RANDBETWEEN(a,b)</b> roll dice. A formula is worked out each time a bang lands on it, so <b>=SIN(TICK()/8)*5+8</b> is an LFO and <b>=RANDBETWEEN(1,9)</b> is a different note every pass.</span></div>
+  <div class="r"><span class="k">refs</span><span><b>A1</b> relative, <b>$A$1</b> fixed, <b>A1:C3</b> range, <b>NOTES!A1</b> / <b>'My tab'!A1</b> another tab. Copy and paste, drag the <b>fill handle</b> (corner of the selection) or press <b>⌘D / ⌘R</b>: relative references move, two or more numbers continue as a series. <b>Name Box</b> (left of the formula bar): type A1:C8 to jump, or a name to name the selection, then <b>=SUM(BASS)</b>.</span></div>
+  <div class="r"><span class="k">notes</span><span>Type a note name (<b>C#4 Bb3 E5</b>) or a chord (<b>Am7 Cmaj7@3 Gsus4 F#dim Eaug Fadd9</b>; qualities m, maj, min, dim, aug, sus2, sus4, 5, m7, maj7, dom7, m6, m9, maj9, add9; <b>@3</b> = octave). They play that pitch moved into the key. Note names need a digit, so a lone letter is still an operator (C = centre).</span></div>
+  <div class="r"><span class="k">Chords</span><span><b>Chords ▾</b> on the formula bar (or right-click a cell, <b>Pick a chord that fits the key</b>) fills the selected cells with a chord from a list built from your current key and scale, so every chord offered fits. For an Excel-style dropdown on particular cells: right-click, <b>Chord list for this selection</b>; then those cells show a ▾ when selected (or press <b>Alt+↓</b>).</span></div>
+  <div class="r"><span class="k">Zone</span><span>Select a block of cells and press <b>Zone</b> (or right-click, <b>Make a zone of this selection</b>). The block gets a dashed teal frame. A bang that is inside <b>stays inside</b> (left to right, row by row, wrapping within the zone) and the rest of the sheet <b>carries on around it</b>. <b>Nothing gets in</b>: bangs skip over the zone as if its cells were not there, Gloops bounce off its edge, and nothing outside can change its cells (a Gloop born inside it stays inside). Right-click inside a zone and everything is one click away: <b>Speed</b> (a fraction of the sheet's clock), <b>Key</b> (only close relatives of the sheet's key: the same notes with the home note moved to the relative, IV or V, or the neighbour key a fifth up or down, so it always sounds right with the rest), and <b>Zone MIDI channel</b>. Right-click a cell on the zone's frame to <b>open one exit</b> (a bang that reaches it leaves, orange) and <b>one entry</b> (a bang from outside that lands on it goes in, blue). A zone with no bang is just a closed box: right-click a cell in it, <b>Zone: start a bang here</b>, and it starts one every Play. Several zones can sit in one tab (they cannot overlap). Select a zone and press <b>Zone</b> again to remove it.</span></div>
+  <div class="r"><span class="k">Bang log</span><span><b>Bang log</b> on the ribbon makes a tab that records the bangs of the tab you are on: one row per bang per tick and one per Gloop event (<b>TICK, KIND, ID, ROW, COL, STEP, NOTE, ACT</b>), newest at the bottom, refreshed every bar. <b>KIND 1</b> = a bang (ACT 1 = it was born, 2 = it ended; it sits on the cell it played, or the cell it rests on; STEP = the number it played, NOTE = the MIDI note). <b>KIND 2</b> = a Gloop (ACT 1 moved, 2 chomped, 3 planted, 4 nudged, 5 copied, 6 mutated, 7 crash, 8 spawn, 10 portal, 11 hopped tab, 12 died; STEP = the number involved). It is an ordinary sheet: chart it, read it from another tab (<b>=LEAD_LOG1!E60</b>), or switch it <b>ON</b> and it plays its own history. Gloops never wander into a log tab.</span></div>
+  <div class="r"><span class="k">Record</span><span>Press <b>● Rec</b> to arm it, then <b>Play</b>: every note is written down by tick, so the take starts exactly on bar 1 and every note sits exactly on a 16th. Press <b>Stop</b> and you get one <b>.mid</b> file per channel (drop each straight onto an instrument) plus one combined file, saved in Library/Application Support/CELLSEQ workbook/Recordings and shown in Finder. Rec stays armed for the next take; click it again to disarm.</span></div>
+  <div class="r"><span class="k">Length</span><span>The <b>Length</b> selector on the ribbon sets how long every note of that tab sounds, in beats, so it follows the tempo: <b>¼ beat</b> (short), <b>½</b>, <b>1</b>, <b>2 beats</b> (long). Each tab has its own. Velocity is always full (127). Panning is left to your controller.</span></div>
+  <div class="r"><span class="k">Channel</span><span>The <b>Channel</b> selector on the ribbon is the MIDI channel for the whole sheet. A column that has its own channel (set on the column) keeps it, so you can still put single columns on other channels.</span></div>
+  <div class="r"><span class="k">Key</span><span>The <b>first tab</b> is the reference: its key is the home key (KEY and SCALE at the top). Every other tab has a <b>Key</b> selector that only offers keys that sound good with the home key: the same notes or one note different. In C minor that is <b>Eb major</b> (the same notes), <b>G minor</b>, <b>F minor</b>, <b>Bb major</b> and <b>Ab major</b>. Change the home key and every tab follows, keeping its relationship. <b>While playing, a key change waits and lands on the next 2-bar line</b> so it is in time.</span></div>
+  <div class="r"><span class="k">+rel +dom +home</span><span><b>Key marker</b>: when a bang lands on a cell like <b>+rel</b>, <b>+dom</b>, <b>+sub</b>, <b>+reldom</b>, <b>+relsub</b> or <b>+home</b>, that tab moves to that companion key at the next 2-bar line. On the <b>first tab</b> it moves the whole song (every tab follows); <b>+home</b> returns to the key the song started in. <b>Key journey…</b> (right-click a selection) writes a run of them for you: pick a shape and how many bars each key lasts, and it spaces the markers along the selection. Stopping puts the home key back.</span></div>
+  <div class="r"><span class="k">Excel files</span><span><b>+ → Open</b> or FILE: an .xlsx brings in <b>every sheet as a tab with its formulas</b> (row 1 is data there, so A1 is A1). FILE → Export as .xlsx writes them back out. </span></div>
+  <div class="r"><span class="k">Drum pads</span><span><b>+ → New Drum Rack pad sheet</b>: 16 columns = the 16 pads of an Ableton Drum Rack (C1–D#2, MIDI 36–51), all on channel 9; each row is a 16th step. A <b>dot</b> (or a number or note) hits that pad; empty = rest. Glitch cells work per pad: <b>/4</b> roll (also /3-6 /? /4v /4^), <b>(4</b> repeat the last steps, <b>\3</b> replay the last hits, <b>;2</b> drop out, <b>{3</b> shuffle, <b>)4</b> hit length, <b>&lt;2</b> / <b>[2</b> jump the sheet back / forward. <b>GEN</b> on a pad sheet writes a drum pattern with Pads / Busy / Steps and the Stutter and Cuts sliders.</span></div>
+  <div class="r"><span class="k">Play cols/rows</span><span>Columns / Rows above pick the <b>active cells</b>: bangs are <b>contained</b> to them — they walk only over active cells (the rest are greyed and hatched, as if not in the sheet), jumps and wraps count active cells only, </span></div>
+  <h3><img id="gloop-help-icon" width="22" height="22" style="vertical-align:-5px"> Gloop — the green blob</h3>
+  <div class="r"><span class="k">&amp;</span><span>Every <b>&amp;</b> cell owns one <b>Gloop</b>; <b>&amp;&amp;</b> owns two, <b>&amp;&amp;&amp;</b> three (up to eight), let out one at a time. It wanders the grid on its own (separate from the bangs), changes the cell it stands on and leaves a splat on every cell it lands on with a smeared, dripping drag between them. Add letters after it: <b>&amp;!</b> chomp (empties the cell) · <b>&amp;+</b> plant (a number on an empty cell) · <b>&amp;^</b> / <b>&amp;-</b> nudge a number up / down · <b>&amp;=</b> copy the cell it just left · <b>&amp;?</b> turn the cell into <b>anything</b> (a number, a letter operator or a symbol, never another &amp;). Plain <b>&amp;</b> mixes all six. Several symbols = a random pick of them; none = a mix of all. A number sets its speed in ticks per step: <b>&amp;3</b>, <b>&amp;!1</b> (default 2). Everything it writes still goes through the scale, so it can never go out of key.</span></div>
+  <div class="r"><span class="k">%</span><span>Portal. A Gloop that steps on <b>%</b> hops to the next tab (<b>%NAME</b> = to that tab). It also hops when it walks off the edge of the grid (with only one tab it bounces). A tab with a Gloop in it shows its icon.</span></div>
+  <div class="r"><span class="k">crash</span><span>Two Gloops on the same cell collide: the whole row and column through it are wiped (the <b>&amp;</b> cells survive) and both respawn at their <b>&amp;</b> two bars later.</span></div>
+  <h3>Columns &amp; rows on/off</h3>
+  <div class="r"><span class="k">Columns</span><span>Per tab: type <b>A-F,H</b> or click column letters / row numbers to switch them. A switched-off cell is a rest. Rows work the same (<b>1,7,59</b> or <b>1-8</b>).</span></div>
+  <h3>Keys</h3>
+  <div class="r"><span class="k">Space</span><span>Play / stop</span></div><div class="r"><span class="k">type</span><span>Select a cell and just type; Enter / Tab / arrows move on</span></div><div class="r"><span class="k">⌘C ⌘X ⌘V</span><span>Copy / cut / paste (works with Excel too) · <b>Delete</b> clears · <b>⌘Z</b> undo · <b>⌘S</b> save · <b>⌘A</b> select all</span></div>
+  <div class="r"><span class="k">pinch</span><span>Zoom the grid (snaps to levels; fit shows it all)</span></div>
+</div>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
